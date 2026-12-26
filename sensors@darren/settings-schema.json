@@ -1,0 +1,143 @@
+{
+    "appearance-header": {
+        "type": "header",
+        "description": "Appearance"
+    },
+    "theme": {
+        "type": "combobox",
+        "default": "dark",
+        "description": "Theme",
+        "options": {
+            "Dark": "dark",
+            "Light": "light"
+        },
+        "tooltip": "Choose between dark and light theme"
+    },
+    "show-title": {
+        "type": "checkbox",
+        "default": true,
+        "description": "Show Title",
+        "tooltip": "Show or hide the desklet title"
+    },
+    "title-text": {
+        "type": "entry",
+        "default": "Sensors",
+        "description": "Title Text",
+        "tooltip": "Text shown at the top of the desklet"
+    },
+    "width": {
+        "type": "spinbutton",
+        "default": 280,
+        "min": 160,
+        "max": 600,
+        "step": 10,
+        "units": "px",
+        "description": "Width",
+        "tooltip": "Width of the desklet content (160-600 pixels)"
+    },
+    "font-size": {
+        "type": "spinbutton",
+        "default": 13,
+        "min": 8,
+        "max": 24,
+        "step": 1,
+        "units": "pt",
+        "description": "Font Size",
+        "tooltip": "Font size for sensor names and values (8-24pt)"
+    },
+    "title-font-size": {
+        "type": "spinbutton",
+        "default": 16,
+        "min": 10,
+        "max": 28,
+        "step": 1,
+        "units": "pt",
+        "description": "Title Font Size",
+        "tooltip": "Font size for the title (10-28pt)"
+    },
+    "row-spacing": {
+        "type": "spinbutton",
+        "default": 10,
+        "min": 0,
+        "max": 40,
+        "step": 2,
+        "units": "px",
+        "description": "Row Spacing",
+        "tooltip": "Vertical space between each reading"
+    },
+    "bars-header": {
+        "type": "header",
+        "description": "Status Bars"
+    },
+    "show-bars": {
+        "type": "checkbox",
+        "default": true,
+        "description": "Show Status Bars",
+        "tooltip": "Show a progress bar under each reading"
+    },
+    "bar-height": {
+        "type": "spinbutton",
+        "default": 8,
+        "min": 4,
+        "max": 20,
+        "step": 1,
+        "units": "px",
+        "description": "Bar Height",
+        "tooltip": "Thickness of the status bars (4-20px)"
+    },
+    "format-header": {
+        "type": "header",
+        "description": "Units and Updates"
+    },
+    "temp-unit": {
+        "type": "combobox",
+        "default": "F",
+        "description": "Temperature Unit",
+        "options": {
+            "Fahrenheit (°F)": "F",
+            "Celsius (°C)": "C"
+        },
+        "tooltip": "Unit used for all temperature readings"
+    },
+    "update-interval": {
+        "type": "spinbutton",
+        "default": 1000,
+        "min": 250,
+        "max": 10000,
+        "step": 250,
+        "units": "ms",
+        "description": "Update Interval",
+        "tooltip": "How often to refresh the readings (in milliseconds)"
+    },
+    "readings-header": {
+        "type": "header",
+        "description": "Readings"
+    },
+    "sensors": {
+        "type": "list",
+        "height": 340,
+        "description": "Readings to show",
+        "columns": [
+            {
+                "id": "enabled",
+                "title": "Show",
+                "type": "boolean",
+                "default": true
+            },
+            {
+                "id": "label",
+                "title": "Custom Label",
+                "type": "string",
+                "default": ""
+            },
+            {
+                "id": "sensor",
+                "title": "Sensor ID",
+                "type": "string",
+                "default": ""
+            }
+        ],
+        "tooltip": "All detected readings are listed here. Tick 'Show' to display one, edit 'Custom Label' to rename it, and leave the label blank to use the automatic name. Use 'Rescan sensors' in the desklet's right-click menu to add newly detected hardware. Sensor IDs are filled in automatically.",
+        "default": []
+    }
+}
