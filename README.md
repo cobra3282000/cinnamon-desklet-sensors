@@ -3,7 +3,12 @@
 A psensor-style Cinnamon desklet with configurable readings and status bars.
 It monitors temperatures (°F by default, °C optional), fan speeds, fan/PWM
 percentages, voltages, power, current, CPU/memory/swap/disk usage and NVIDIA
-GPU temperature, usage, memory, fan and power.
+GPU temperature, usage, memory, fan and power. It also reads CPU package power
+from the kernel RAPL powercap interface when available.
+
+The package installs a udev rule (`99-rapl-readable.rules`) that makes the RAPL
+`energy_uj` counter readable by regular users so the desklet can compute CPU
+package watts. Without the rule, the "CPU Package Power" row stays empty (`—`).
 
 ## Installation
 

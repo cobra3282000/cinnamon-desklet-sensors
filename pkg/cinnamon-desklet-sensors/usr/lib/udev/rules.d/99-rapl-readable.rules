@@ -1,0 +1,3 @@
+# Allow desktop sensor monitors (e.g. the Sensor Monitor Cinnamon desklet)
+# to read CPU package power from RAPL energy counters.
+SUBSYSTEM=="powercap", ACTION=="add", RUN+="/usr/bin/chmod 0444 /sys/class/powercap/%k/energy_uj"

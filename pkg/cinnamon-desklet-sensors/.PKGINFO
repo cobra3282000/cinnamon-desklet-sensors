@@ -3,12 +3,12 @@
 pkgname = cinnamon-desklet-sensors
 pkgbase = cinnamon-desklet-sensors
 xdata = pkgtype=pkg
-pkgver = 1.1-1
+pkgver = 1.2-1
 pkgdesc = Cinnamon desklet to monitor temperatures, fans, voltages, power, CPU/memory usage and NVIDIA GPUs with configurable readings and status bars
 url = 
-builddate = 1798843135
+builddate = 1798845417
 packager = Unknown Packager
-size = 49085
+size = 53116
 arch = any
 license = MIT
 depend = cinnamon

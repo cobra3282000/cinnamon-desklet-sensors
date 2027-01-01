@@ -164,6 +164,8 @@ SensorMonitorDesklet.prototype = {
         this._contentWidth = 280;
         this._nvidiaPresent = false;
         this._nvidiaMetrics = {};
+        this._raplPresent = false;
+        this._raplZone = null;
         this._peakValues = {};
 
         this.settings = new Settings.DeskletSettings(this, this.metadata.uuid, this.desklet_id);
@@ -285,6 +287,10 @@ SensorMonitorDesklet.prototype = {
         for (let i = 0; i < builtins.length; i++)
             this._specs.push(builtins[i]);
 
+        let rapl = this._detectRapl();
+        for (let i = 0; i < rapl.length; i++)
+            this._specs.push(rapl[i]);
+
         let hwmon = this._detectHwmon();
         for (let i = 0; i < hwmon.length; i++)
             this._specs.push(hwmon[i]);
@@ -346,6 +352,88 @@ SensorMonitorDesklet.prototype = {
         }
 
         return specs;
+    },
+
+    _detectRapl: function() {
+        let specs = [];
+        this._raplPresent = false;
+        this._raplZone = null;
+
+        let zones = [];
+        let names = listDirectory("/sys/class/powercap", true);
+        for (let i = 0; i < names.length; i++) {
+            let dirPath = "/sys/class/powercap/" + names[i];
+            if (!GLib.file_test(dirPath + "/energy_uj", GLib.FileTest.EXISTS))
+                continue;
+            let zoneName = readTextFile(dirPath + "/name") || names[i];
+            zones.push({
+                id: names[i],
+                name: zoneName,
+                dirPath: dirPath,
+                path: dirPath + "/energy_uj"
+            });
+        }
+        if (zones.length === 0)
+            return specs;
+
+        // Prefer the package domain so sub-domains are not counted twice.
+        let selected = null;
+        for (let i = 0; i < zones.length; i++) {
+            if (/^package/.test(zones[i].name)) {
+                selected = zones[i];
+                break;
+            }
+        }
+        if (!selected)
+            selected = zones[0];
+
+        let maxRange = parseFloat(readTextFile(selected.dirPath + "/max_energy_range_uj"));
+        if (!isFinite(maxRange) || maxRange <= 0)
+            maxRange = 0;
+
+        let zone = {
+            path: selected.path,
+            maxRange: maxRange,
+            prevEnergy: null,
+            prevTime: 0,
+            power: null
+        };
+        let initial = parseFloat(readTextFile(selected.path));
+        if (isFinite(initial)) {
+            zone.prevEnergy = initial;
+            zone.prevTime = GLib.get_monotonic_time();
+        }
+        this._raplZone = zone;
+        this._raplPresent = true;
+
+        specs.push({
+            id: "rapl:" + selected.name + ":power",
+            label: "CPU Package Power",
+            kind: "power",
+            rapl: true,
+            max: 200
+        });
+        return specs;
+    },
+
+    _updateRapl: function() {
+        let zone = this._raplZone;
+        if (!zone) return;
+
+        let energy = parseFloat(readTextFile(zone.path));
+        if (!isFinite(energy)) return;
+
+        let now = GLib.get_monotonic_time();
+        if (zone.prevEnergy !== null && zone.prevTime > 0) {
+            let delta = energy - zone.prevEnergy;
+            if (delta < 0 && zone.maxRange > 0)
+                delta += zone.maxRange;
+            let dt = (now - zone.prevTime) / 1000000;
+            if (dt > 0 && delta >= 0)
+                zone.power = delta / 1000000 / dt;
+        }
+        zone.prevEnergy = energy;
+        zone.prevTime = now;
     },
 
     _detectHwmon: function() {
@@ -615,9 +703,29 @@ SensorMonitorDesklet.prototype = {
     },
 
     _ensureSensorConfig: function() {
-        let rows = this.sensor_rows;
-        if (Array.isArray(rows) && rows.length > 0)
+        let rows = Array.isArray(this.sensor_rows) ? this.sensor_rows.slice() : [];
+        if (rows.length > 0) {
+            let known = {};
+            for (let i = 0; i < rows.length; i++) {
+                if (rows[i] && rows[i].sensor)
+                    known[rows[i].sensor] = true;
+            }
+            let added = 0;
+            for (let i = 0; i < this._specs.length; i++) {
+                let spec = this._specs[i];
+                if (!known[spec.id]) {
+                    rows.push({
+                        enabled: false,
+                        label: spec.label,
+                        sensor: spec.id
+                    });
+                    added++;
+                }
+            }
+            if (added > 0)
+                this.settings.setValue("sensors", rows);
             return;
+        }
 
         let defaults = [];
         for (let i = 0; i < this._specs.length; i++) {
@@ -909,6 +1017,13 @@ SensorMonitorDesklet.prototype = {
             return this._computeValueReading(spec, value);
         }
 
+        if (spec.rapl) {
+            let zone = this._raplZone;
+            if (!zone || zone.power === null || !isFinite(zone.power))
+                return missing;
+            return this._computeValueReading(spec, zone.power);
+        }
+
         if (spec.nvidia) {
             let gpu = this._nvidiaMetrics[spec.gpu];
             if (!gpu) return missing;
@@ -1104,6 +1219,8 @@ SensorMonitorDesklet.prototype = {
     _updateReadings: function() {
         this._updateCpuMetrics();
         this._updateSystemMetrics();
+        if (this._raplPresent)
+            this._updateRapl();
         if (this._nvidiaPresent)
             this._queryNvidia();
 
