@@ -164,6 +164,7 @@ SensorMonitorDesklet.prototype = {
         this._contentWidth = 280;
         this._nvidiaPresent = false;
         this._nvidiaMetrics = {};
+        this._peakValues = {};
 
         this.settings = new Settings.DeskletSettings(this, this.metadata.uuid, this.desklet_id);
 
@@ -788,15 +789,46 @@ SensorMonitorDesklet.prototype = {
         return raw;
     },
 
+    _formatValue: function(spec, value) {
+        switch (spec.kind) {
+            case "percent":
+                return Math.round(value) + "%";
+            case "temp": {
+                if (this.temp_unit === "C")
+                    return value.toFixed(1) + "\u00b0C";
+                return (value * 9 / 5 + 32).toFixed(1) + "\u00b0F";
+            }
+            case "fan":
+                return Math.round(value) + " RPM";
+            case "voltage": {
+                if (Math.abs(value) < 1)
+                    return Math.round(value * 1000) + " mV";
+                return value.toFixed(2) + " V";
+            }
+            case "power": {
+                if (value < 1)
+                    return Math.round(value * 1000) + " mW";
+                if (value < 100)
+                    return value.toFixed(1) + " W";
+                return Math.round(value) + " W";
+            }
+            case "current": {
+                if (Math.abs(value) < 1)
+                    return Math.round(value * 1000) + " mA";
+                return value.toFixed(2) + " A";
+            }
+            default:
+                return String(value);
+        }
+    },
+
     _computeValueReading: function(spec, value) {
         let fraction = 0;
         let status = "normal";
-        let display = "";
 
         switch (spec.kind) {
             case "percent": {
                 fraction = clamp(value / 100, 0, 1);
-                display = Math.round(value) + "%";
                 if (spec.prefix === "pwm" || spec.nvidia === "fan")
                     status = "normal";
                 else
@@ -815,62 +847,51 @@ SensorMonitorDesklet.prototype = {
                     status = "warn";
                 else
                     status = "good";
-
-                if (this.temp_unit === "C")
-                    display = celsius.toFixed(1) + "\u00b0C";
-                else
-                    display = (celsius * 9 / 5 + 32).toFixed(1) + "\u00b0F";
                 break;
             }
             case "fan": {
                 let maxSeen = Math.max(this._fanMax[spec.id] || 0, value);
                 this._fanMax[spec.id] = maxSeen;
                 fraction = clamp(value / Math.max(3000, maxSeen), 0, 1);
-                display = Math.round(value) + " RPM";
                 status = "normal";
                 break;
             }
             case "voltage": {
                 let limit = spec.max || 3.3;
                 fraction = clamp(Math.abs(value) / limit, 0, 1);
-                if (Math.abs(value) < 1)
-                    display = Math.round(value * 1000) + " mV";
-                else
-                    display = value.toFixed(2) + " V";
                 status = "normal";
                 break;
             }
             case "power": {
                 let limit = spec.max || 200;
                 fraction = clamp(value / limit, 0, 1);
-                if (value < 1)
-                    display = Math.round(value * 1000) + " mW";
-                else if (value < 100)
-                    display = value.toFixed(1) + " W";
-                else
-                    display = Math.round(value) + " W";
                 status = fraction >= 0.9 ? "crit" : (fraction >= 0.75 ? "warn" : "normal");
                 break;
             }
             case "current": {
                 let limit = spec.max || 5;
                 fraction = clamp(value / limit, 0, 1);
-                if (Math.abs(value) < 1)
-                    display = Math.round(value * 1000) + " mA";
-                else
-                    display = value.toFixed(2) + " A";
                 status = fraction >= 0.9 ? "crit" : (fraction >= 0.75 ? "warn" : "normal");
                 break;
             }
-            default:
-                display = String(value);
         }
 
-        return { display: display, fraction: fraction, status: status };
+        let peak = this._peakValues[spec.id];
+        if (peak === undefined || value > peak) {
+            peak = value;
+            this._peakValues[spec.id] = peak;
+        }
+
+        return {
+            current: this._formatValue(spec, value),
+            high: this._formatValue(spec, peak),
+            fraction: fraction,
+            status: status
+        };
     },
 
     _computeReading: function(spec) {
-        let missing = { display: "\u2014", fraction: 0, status: "muted" };
+        let missing = { current: "\u2014", high: "\u2014", fraction: 0, status: "muted" };
 
         if (spec.source) {
             let value = null;
@@ -916,6 +937,48 @@ SensorMonitorDesklet.prototype = {
     // UI
     // ------------------------------------------------------------------
 
+    _getColumnWidths: function(width) {
+        let fontSize = parseInt(this.font_size, 10);
+        if (!isFinite(fontSize) || fontSize < 6) fontSize = 13;
+
+        let gap = 6;
+        // Reserve enough room for a value like "12345 RPM" (~10 monospace chars)
+        let valueWidth = Math.round(fontSize * 0.7875 * 10);
+        let maxValueWidthArea = width - 40 - gap * 2;
+        if (valueWidth * 2 > maxValueWidthArea)
+            valueWidth = Math.max(20, Math.floor(maxValueWidthArea / 2));
+
+        let nameWidth = Math.max(40, width - valueWidth * 2 - gap * 2);
+        return { nameWidth: nameWidth, valueWidth: valueWidth, gap: gap, fontSize: fontSize };
+    },
+
+    _addHeaderRow: function(dark, width) {
+        let fontSize = parseInt(this.font_size, 10);
+        if (!isFinite(fontSize) || fontSize < 6) fontSize = 13;
+        let layout = this._getColumnWidths(width);
+
+        let headerClass = dark ? "sensor-monitor-header" : "sensor-monitor-header-light";
+        let headerBox = new St.BoxLayout({ vertical: false });
+        headerBox.set_style("margin-bottom: 4px;");
+
+        let nameHeader = new St.Label({ text: "Name", style_class: headerClass });
+        nameHeader.set_style("font-size: " + fontSize + "pt; width: " + layout.nameWidth +
+            "px; margin-right: " + layout.gap + "px;");
+
+        let currentHeader = new St.Label({ text: "Current", style_class: headerClass });
+        currentHeader.set_style("font-size: " + fontSize + "pt; width: " + layout.valueWidth +
+            "px; text-align: right; margin-right: " + layout.gap + "px;");
+
+        let highHeader = new St.Label({ text: "High", style_class: headerClass });
+        highHeader.set_style("font-size: " + fontSize + "pt; width: " + layout.valueWidth +
+            "px; text-align: right;");
+
+        headerBox.add_actor(nameHeader);
+        headerBox.add_actor(currentHeader);
+        headerBox.add_actor(highHeader);
+        this.window.add_actor(headerBox);
+    },
+
     _buildUI: function() {
         let dark = this.theme !== "light";
         let width = parseInt(this.width, 10);
@@ -942,18 +1005,21 @@ SensorMonitorDesklet.prototype = {
 
         this._rowWidgets = [];
         let rows = Array.isArray(this.sensor_rows) ? this.sensor_rows : [];
-        let shown = 0;
+        let visible = [];
 
         for (let i = 0; i < rows.length; i++) {
             let row = rows[i];
             if (!row || !row.enabled) continue;
             let spec = this._specMap[row.sensor];
             if (!spec) continue;
-            this._addRowWidget(spec, row, dark, width);
-            shown++;
+            visible.push({ spec: spec, row: row });
         }
 
-        if (shown === 0) {
+        if (visible.length > 0) {
+            this._addHeaderRow(dark, width);
+            for (let i = 0; i < visible.length; i++)
+                this._addRowWidget(visible[i].spec, visible[i].row, dark, width);
+        } else {
             let empty = new St.Label({
                 text: "No sensors selected",
                 style_class: dark ? "sensor-monitor-empty" : "sensor-monitor-empty-light"
@@ -966,13 +1032,10 @@ SensorMonitorDesklet.prototype = {
     },
 
     _addRowWidget: function(spec, row, dark, width) {
-        let fontSize = parseInt(this.font_size, 10);
-        if (!isFinite(fontSize) || fontSize < 6) fontSize = 13;
+        let layout = this._getColumnWidths(width);
+        let fontSize = layout.fontSize;
         let spacing = parseInt(this.row_spacing, 10);
         if (!isFinite(spacing) || spacing < 0) spacing = 10;
-
-        let valueWidth = Math.max(74, Math.round(fontSize * 6.3));
-        let nameWidth = Math.max(40, width - valueWidth - 6);
 
         let rowBox = new St.BoxLayout({ vertical: true });
         if (spacing > 0)
@@ -985,19 +1048,29 @@ SensorMonitorDesklet.prototype = {
             text: customLabel.length > 0 ? customLabel : spec.label,
             style_class: dark ? "sensor-monitor-name" : "sensor-monitor-name-light"
         });
-        nameLabel.set_style("font-size: " + fontSize + "pt; width: " + nameWidth + "px;");
+        nameLabel.set_style("font-size: " + fontSize + "pt; width: " + layout.nameWidth +
+            "px; margin-right: " + layout.gap + "px;");
         nameLabel.clutter_text.ellipsize = Pango.EllipsizeMode.END;
 
         let valueLabel = new St.Label({
             text: "\u2014",
             style_class: dark ? "sensor-monitor-value" : "sensor-monitor-value-light"
         });
-        valueLabel.set_style("font-size: " + fontSize + "pt; width: " + valueWidth +
-            "px; text-align: right; font-family: monospace;");
+        valueLabel.set_style("font-size: " + fontSize + "pt; width: " + layout.valueWidth +
+            "px; text-align: right; font-family: monospace; margin-right: " + layout.gap + "px;");
         valueLabel.clutter_text.ellipsize = Pango.EllipsizeMode.END;
+
+        let highLabel = new St.Label({
+            text: "\u2014",
+            style_class: dark ? "sensor-monitor-value" : "sensor-monitor-value-light"
+        });
+        highLabel.set_style("font-size: " + fontSize + "pt; width: " + layout.valueWidth +
+            "px; text-align: right; font-family: monospace;");
+        highLabel.clutter_text.ellipsize = Pango.EllipsizeMode.END;
 
         top.add_actor(nameLabel);
         top.add_actor(valueLabel);
+        top.add_actor(highLabel);
         rowBox.add_actor(top);
 
         let bar = null;
@@ -1023,6 +1096,7 @@ SensorMonitorDesklet.prototype = {
             spec: spec,
             nameLabel: nameLabel,
             valueLabel: valueLabel,
+            highLabel: highLabel,
             bar: bar
         });
     },
@@ -1037,8 +1111,11 @@ SensorMonitorDesklet.prototype = {
             let widget = this._rowWidgets[i];
             let reading = this._computeReading(widget.spec);
 
-            if (widget.valueLabel.get_text() !== reading.display)
-                widget.valueLabel.set_text(reading.display);
+            if (widget.valueLabel.get_text() !== reading.current)
+                widget.valueLabel.set_text(reading.current);
+
+            if (widget.highLabel && widget.highLabel.get_text() !== reading.high)
+                widget.highLabel.set_text(reading.high);
 
             if (widget.bar) {
                 widget.bar._fraction = reading.fraction;

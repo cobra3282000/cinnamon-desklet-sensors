@@ -26,6 +26,19 @@
     padding-bottom: 8px;
 }
 
+/* ── Column headers ─────────────────────────────────────── */
+.sensor-monitor-header {
+    color: #8d99c4;
+    font-weight: bold;
+    padding: 0 0 2px 0;
+}
+
+.sensor-monitor-header-light {
+    color: #5a668c;
+    font-weight: bold;
+    padding: 0 0 2px 0;
+}
+
 /* ── Reading rows ───────────────────────────────────────── */
 .sensor-monitor-name {
     color: #aebbe8;

@@ -1,0 +1,75 @@
+/* ── Container ──────────────────────────────────────────── */
+.sensor-monitor-container {
+    background-color: rgba(10, 12, 20, 0.93);
+    border: 2px solid #5e81f4;
+    border-radius: 12px;
+    padding: 16px;
+}
+
+.sensor-monitor-container-light {
+    background-color: rgba(240, 242, 255, 0.96);
+    border: 2px solid #5e81f4;
+    border-radius: 12px;
+    padding: 16px;
+}
+
+/* ── Title ──────────────────────────────────────────────── */
+.sensor-monitor-title {
+    color: #e0e6ff;
+    font-weight: bold;
+    padding-bottom: 8px;
+}
+
+.sensor-monitor-title-light {
+    color: #1a1f5e;
+    font-weight: bold;
+    padding-bottom: 8px;
+}
+
+/* ── Column headers ─────────────────────────────────────── */
+.sensor-monitor-header {
+    color: #8d99c4;
+    font-weight: bold;
+    padding: 0 0 2px 0;
+}
+
+.sensor-monitor-header-light {
+    color: #5a668c;
+    font-weight: bold;
+    padding: 0 0 2px 0;
+}
+
+/* ── Reading rows ───────────────────────────────────────── */
+.sensor-monitor-name {
+    color: #aebbe8;
+    padding: 0;
+}
+
+.sensor-monitor-name-light {
+    color: #33406b;
+    padding: 0;
+}
+
+.sensor-monitor-value {
+    color: #f2f5ff;
+    font-family: monospace;
+}
+
+.sensor-monitor-value-light {
+    color: #141736;
+    font-family: monospace;
+}
+
+.sensor-monitor-empty {
+    color: #8d99c4;
+    font-style: italic;
+    padding-top: 4px;
+    padding-bottom: 4px;
+}
+
+.sensor-monitor-empty-light {
+    color: #5a668c;
+    font-style: italic;
+    padding-top: 4px;
+    padding-bottom: 4px;
+}

@@ -1,7 +1,7 @@
-# Maintainer: Darren
+# Maintainer: Darren Clift <cobra3282000@live.com>
 
 pkgname=cinnamon-desklet-sensors
-pkgver=1.0
+pkgver=1.1
 pkgrel=1
 pkgdesc="Cinnamon desklet to monitor temperatures, fans, voltages, power, CPU/memory usage and NVIDIA GPUs with configurable readings and status bars"
 arch=('any')
